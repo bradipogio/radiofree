@@ -48,6 +48,12 @@ Il player mostra uno stato breve (`Carico...`, `In riproduzione`, `Fermata`, `Er
 
 Durante telefonate, Siri, notifiche vocali o altre interruzioni, iOS mantiene il controllo finale dell'audio. In alcuni casi potrebbe mettere in pausa lo stream e richiedere un nuovo tap su Play.
 
+## Equalizzatore
+
+Nelle impostazioni è disponibile un equalizzatore opzionale a 6 bande: 80 Hz, 180 Hz, 400 Hz, 1 kHz, 3 kHz e 8 kHz. Ogni banda può essere regolata da -12 a +12 dB e le impostazioni restano salvate nel browser.
+
+L'equalizzatore è disattivato di default. Il browser applica l'EQ tramite Web Audio: alcuni stream esterni non permettono questa elaborazione per le proprie regole di sicurezza. Se una radio non emette audio con l'EQ attivo, disattivalo e usa `Aggiorna` dalle impostazioni prima di riprovare.
+
 ## Preferiti
 
 Dal pulsante impostazioni in alto a destra scegli `Aggiungi`, incolla l'URL diretto dello stream audio, inserisci un nome se vuoi, poi usa `Test Play` o `Aggiungi ai preferiti`.
@@ -117,7 +123,7 @@ L'import accetta anche un semplice array JSON di radio.
 
 Se dopo una pubblicazione GitHub Pages o la PWA installata su iPhone mostra ancora una versione vecchia, apri l'ingranaggio e usa `Aggiorna`.
 
-Questa azione svuota solo la cache statica dell'app e ricarica la pagina. I preferiti locali non vengono cancellati.
+Questa azione svuota solo la cache statica dell'app e ricarica la pagina. I preferiti e le regolazioni dell'equalizzatore non vengono cancellati.
 
 ## Pubblicità negli stream
 
