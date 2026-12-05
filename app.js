@@ -47,6 +47,8 @@
     searchTimer: null,
     searchRequestId: 0,
     filterRequestId: 0,
+    managing: false,
+    pendingListen: "",
     playRequestId: 0,
     playbackStatus: "idle",
     fadeTimer: null,
@@ -150,15 +152,25 @@
     els.stationForm.addEventListener("submit", handleStationSubmit);
     els.testPlayBtn.addEventListener("click", handleTestPlay);
     els.clearFormBtn.addEventListener("click", clearFormFields);
-    els.cancelEditBtn.addEventListener("click", cancelEdit);
+    els.cancelEditBtn.addEventListener("click", function () {
+      cancelEdit();
+      setActiveTab("radio");
+    });
     els.deleteEditBtn.addEventListener("click", handleDeleteFromEdit);
 
     els.settingsToggle.addEventListener("click", toggleSettings);
-    els.settingsAddBtn.addEventListener("click", function () {
+    document.getElementById("manageStations").addEventListener("click", function () {
+      state.managing = !state.managing;
+      renderStations();
+    });
+    document.getElementById("addStation").addEventListener("click", openAdd);
+    els.settingsAddBtn.addEventListener("click", openAdd);
+    function openAdd() {
+      if (state.editingId) cancelEdit();
       closeSettings();
       setActiveTab("add");
       els.stationStream.focus();
-    });
+    }
 
     els.searchForm.addEventListener("submit", handleSearchSubmit);
     els.searchQuery.addEventListener("input", handleSearchInput);
@@ -196,6 +208,10 @@
       setPlaybackStatus("loading");
     });
     els.audio.addEventListener("playing", function () {
+      if (state.currentStation && state.pendingListen === stationKey(state.currentStation) && !els.audio.paused) {
+        state.pendingListen = "";
+        recordStationPlay(state.currentStation);
+      }
       setPlaybackStatus("playing");
       fadeMediaVolume(AUDIO_TARGET_VOLUME, AUDIO_FADE_MS);
       updateMediaSessionPlaybackState("playing");
@@ -796,7 +812,7 @@
       return;
     }
 
-    if (event.target === els.settingsToggle || els.settingsPanel.contains(event.target)) {
+    if (els.settingsToggle.contains(event.target) || els.settingsPanel.contains(event.target)) {
       return;
     }
 
@@ -805,6 +821,14 @@
 
   function renderStations() {
     clearElement(els.stationList);
+    var count = state.stations.length;
+    var manage = document.getElementById("manageStations");
+    if (!count) state.managing = false;
+    manage.hidden = !count;
+    manage.textContent = state.managing ? "Fine" : "Modifica elenco";
+    manage.setAttribute("aria-pressed", String(state.managing));
+    document.getElementById("libraryCount").textContent = state.managing ? "Scegli una radio da modificare" :
+      (count === 1 ? "1 preferita" : count + " preferite") + (count > 1 ? " · Per ascolti" : "");
 
     if (!state.stations.length) {
       els.stationList.appendChild(renderEmptyState());
@@ -835,7 +859,7 @@
   function renderEmptyState() {
     var card = createElement("div", "empty-card");
     var title = createElement("h2", "", "Non hai ancora preferiti");
-    var text = createElement("p", "", "Usa l'ingranaggio per aggiungere una radio oppure cerca qualcosa da ascoltare.");
+    var text = createElement("p", "", "Cerca una stazione per nome oppure aggiungi il suo indirizzo stream.");
     var actions = createElement("div", "empty-actions");
     var searchButton = createElement("button", "button button-secondary", "Cerca radio");
 
@@ -865,12 +889,13 @@
     var currentBadge = createCurrentBadge();
     var meta = createElement("p", "station-meta", stationMetaText(station, source));
     var actions = createElement("div", "station-actions");
-    var playButton = createElement("button", "button button-primary", "Play");
+    var playButton = createElement("button", "button button-primary", "Ascolta");
     var warning = stationWarningText(station, source);
 
     playButton.type = "button";
     playButton.addEventListener("click", function () {
-      playStation(station, { countPlay: false });
+      if (card.classList.contains("is-playing")) handlePlayerToggle();
+      else playStation(station, { countPlay: false });
     });
 
     setupStationCardState(card, station);
@@ -888,6 +913,7 @@
       main.appendChild(createElement("p", "station-warning", warning));
     }
 
+    playButton.classList.add("result-play");
     actions.appendChild(playButton);
 
     var saveButton = createFavoriteButton(station, "favorite-result-button");
@@ -904,42 +930,20 @@
 
   function createSavedStationCard(station) {
     var card = createElement("article", "station-card saved-station-card");
-    var logo = createLogo(station.name, station.logoUrl, "station-logo station-logo-list");
-    var titleRow = createElement("div", "station-title-row saved-title-row");
-    var title = createElement("h2", "station-title", station.name || "Radio senza nome");
-    var currentBadge = createCurrentBadge();
-    var actions = createElement("div", "station-actions");
-    var playButton = createElement("button", "button saved-icon-button saved-play-button", "");
-    var playIcon = createElement("span", "", "▶");
-    var editButton = createElement("button", "button saved-icon-button saved-edit-button", "");
-    var editIcon = createElement("span", "", "✎");
-
-    playButton.type = "button";
-    playButton.title = "Play";
-    playButton.setAttribute("aria-label", "Play " + (station.name || "questa radio"));
-    playButton.addEventListener("click", function () {
-      playStation(station, { countPlay: true });
+    var row = createElement("button", "library-row");
+    row.type = "button";
+    row.appendChild(createLogo(station.name, station.logoUrl, "station-logo station-logo-list"));
+    row.appendChild(createElement("span", "library-name", station.name || "Radio senza nome"));
+    var action = createElement("span", "library-action");
+    action.setAttribute("aria-hidden", "true");
+    row.appendChild(action);
+    row.addEventListener("click", function () {
+      if (state.managing) startEdit(station.id);
+      else if (card.classList.contains("is-playing")) handlePlayerToggle();
+      else playStation(station, { countPlay: true });
     });
-
-    editButton.type = "button";
-    editButton.title = "Modifica";
-    editButton.setAttribute("aria-label", "Modifica " + (station.name || "questa radio"));
-    editButton.addEventListener("click", function () {
-      startEdit(station.id);
-    });
-
-    playIcon.setAttribute("aria-hidden", "true");
-    editIcon.setAttribute("aria-hidden", "true");
-    playButton.appendChild(playIcon);
-    editButton.appendChild(editIcon);
-    actions.appendChild(playButton);
-    actions.appendChild(editButton);
+    card.appendChild(row);
     setupStationCardState(card, station);
-    titleRow.appendChild(title);
-    titleRow.appendChild(currentBadge);
-    card.appendChild(logo);
-    card.appendChild(titleRow);
-    card.appendChild(actions);
     return card;
   }
 
@@ -1005,6 +1009,14 @@
       card.removeAttribute("aria-current");
     }
 
+    var row = card.querySelector(".library-row");
+    if (row) {
+      var verb = state.managing ? "Modifica" : isPlaying ? "Ferma" : "Ascolta";
+      row.setAttribute("aria-label", verb + " " + row.querySelector(".library-name").textContent);
+      row.querySelector(".library-action").textContent = state.managing ? "›" : isPlaying ? "■" : "▶";
+    }
+    var resultPlay = card.querySelector(".result-play");
+    if (resultPlay) resultPlay.textContent = isPlaying ? "Ferma" : "Ascolta";
     if (badge) {
       badge.textContent = state.playbackStatus === "loading" ? "Carico" : "In play";
       badge.hidden = !isPlaying;
@@ -1890,11 +1902,7 @@
       return;
     }
 
-    if (opts.countPlay) {
-      sanitized = recordStationPlay(sanitized);
-    }
-
-    selectStation(sanitized, true);
+    selectStation(sanitized, true, opts);
   }
 
   function recordStationPlay(station) {
@@ -1923,7 +1931,7 @@
     return updated;
   }
 
-  function selectStation(station, shouldPlay) {
+  function selectStation(station, shouldPlay, options) {
     state.currentStation = station;
     saveCurrentStation(station);
     renderPlayer();
@@ -1935,7 +1943,7 @@
     }
 
     if (shouldPlay) {
-      playCurrentStation();
+      playCurrentStation(options);
     } else {
       setPlaybackStatus("ready");
     }
@@ -1950,10 +1958,7 @@
       return;
     }
 
-    if (opts.countPlay) {
-      state.currentStation = recordStationPlay(state.currentStation);
-      saveCurrentStation(state.currentStation);
-    }
+    state.pendingListen = opts.countPlay ? stationKey(state.currentStation) : "";
 
     if (!els.audio.src && state.currentStation.streamUrl) {
       els.audio.src = normalizeUrl(state.currentStation.streamUrl);
@@ -1963,6 +1968,7 @@
     hidePlayerError();
     state.pauseIntent = "";
     state.interruptedWhilePlaying = false;
+    window.clearInterval(state.fadeTimer);
     setMediaVolume(0);
     updateMediaSessionMetadata();
     setPlaybackStatus("loading");
@@ -2043,6 +2049,7 @@
 
   function stopPlayer(clearCurrent, options) {
     var opts = options || {};
+    state.pendingListen = "";
     state.pauseIntent = opts.intent || "stop";
     state.interruptedWhilePlaying = false;
     state.playRequestId += 1;

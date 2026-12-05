@@ -11,7 +11,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" sizes="180x180" href="icons/radio-180.png">
     <link rel="icon" type="image/png" href="icons/radio-32.png" sizes="32x32">
-    <link rel="stylesheet" href="style.css?v=20260801-1">
+    <link rel="stylesheet" href="style.css?v=20261205-1">
   </head>
   <body>
     <div class="app-shell">
@@ -67,10 +67,14 @@
       <main class="app-main">
         <section id="tab-radio" class="tab-panel" data-tab-panel="radio" aria-labelledby="radio-title">
           <header class="screen-header">
-            <h1 id="radio-title">Preferiti</h1>
-            <p>Le tue radio, ordinate per ascolti</p>
+            <img class="radio-mark" src="icons/radio-180.png" width="48" height="48" alt=""><h1 id="radio-title">Le mie radio</h1>
+            <p id="libraryCount">Preferiti</p>
           </header>
 
+          <div class="library-tools">
+            <button type="button" class="button button-secondary" id="addStation">+ Aggiungi radio</button>
+            <button type="button" class="button button-ghost" id="manageStations" aria-pressed="false">Modifica elenco</button>
+          </div>
           <div id="stationList" class="station-list" aria-live="polite"></div>
         </section>
 
@@ -171,6 +175,6 @@
       <button class="tab-button" type="button" data-tab="search">Cerca</button>
     </nav>
 
-    <script src="app.js?v=20260801-1" defer></script>
+    <script src="app.js?v=20261205-1" defer></script>
   </body>
 </html>

@@ -1,9 +1,9 @@
-const CACHE_NAME = "le-mie-radio-static-v13";
+const CACHE_NAME = "le-mie-radio-static-v14";
 const APP_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=20260801-1",
-  "./app.js?v=20260801-1",
+  "./style.css?v=20261205-1",
+  "./app.js?v=20261205-1",
   "./manifest.webmanifest",
   "./icons/radio-32.png",
   "./icons/radio-180.png",
@@ -31,7 +31,7 @@ self.addEventListener("activate", function (event) {
     caches.keys()
       .then(function (cacheNames) {
         return Promise.all(cacheNames.map(function (cacheName) {
-          if (cacheName !== CACHE_NAME) {
+          if (cacheName.startsWith("le-mie-radio-") && cacheName !== CACHE_NAME) {
             return caches.delete(cacheName);
           }
           return Promise.resolve();
