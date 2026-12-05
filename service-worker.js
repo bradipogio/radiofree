@@ -1,12 +1,14 @@
-const CACHE_NAME = "le-mie-radio-static-v12";
+const CACHE_NAME = "le-mie-radio-static-v13";
 const APP_ASSETS = [
   "./",
   "./index.html",
   "./style.css?v=20260801-1",
   "./app.js?v=20260801-1",
   "./manifest.webmanifest",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/radio-32.png",
+  "./icons/radio-180.png",
+  "./icons/icon-192.png?v=2",
+  "./icons/icon-512.png?v=2"
 ];
 const APP_ASSET_URLS = APP_ASSETS.map(function (asset) {
   return new URL(asset, self.location).href;
