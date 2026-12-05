@@ -47,7 +47,6 @@
     searchTimer: null,
     searchRequestId: 0,
     filterRequestId: 0,
-    managing: false,
     pendingListen: "",
     playRequestId: 0,
     playbackStatus: "idle",
@@ -159,17 +158,20 @@
     els.deleteEditBtn.addEventListener("click", handleDeleteFromEdit);
 
     els.settingsToggle.addEventListener("click", toggleSettings);
-    document.getElementById("manageStations").addEventListener("click", function () {
-      state.managing = !state.managing;
-      renderStations();
+    function dismissSettings() {
+      closeSettings();
+      els.settingsToggle.focus();
+    }
+    document.getElementById("closeSettings").addEventListener("click", dismissSettings);
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !els.settingsPanel.hidden) dismissSettings();
     });
-    document.getElementById("addStation").addEventListener("click", openAdd);
     els.settingsAddBtn.addEventListener("click", openAdd);
     function openAdd() {
       if (state.editingId) cancelEdit();
       closeSettings();
       setActiveTab("add");
-      els.stationStream.focus();
+      els.stationName.focus();
     }
 
     els.searchForm.addEventListener("submit", handleSearchSubmit);
@@ -803,6 +805,7 @@
       return;
     }
 
+    document.getElementById("manageStations").open = false;
     els.settingsPanel.hidden = true;
     els.settingsToggle.setAttribute("aria-expanded", "false");
   }
@@ -823,12 +826,16 @@
     clearElement(els.stationList);
     var count = state.stations.length;
     var manage = document.getElementById("manageStations");
-    if (!count) state.managing = false;
     manage.hidden = !count;
-    manage.textContent = state.managing ? "Fine" : "Modifica elenco";
-    manage.setAttribute("aria-pressed", String(state.managing));
-    document.getElementById("libraryCount").textContent = state.managing ? "Scegli una radio da modificare" :
-      (count === 1 ? "1 preferita" : count + " preferite") + (count > 1 ? " · Per ascolti" : "");
+    var choices = document.getElementById("editChoices");
+    clearElement(choices);
+    getStationsForDisplay().forEach(function (station) {
+      var choice = createElement("button", "edit-choice", station.name || "Radio senza nome");
+      choice.type = "button";
+      choice.addEventListener("click", function () { startEdit(station.id); });
+      choices.appendChild(choice);
+    });
+    document.getElementById("libraryCount").textContent = count === 1 ? "1 stazione" : count + " stazioni";
 
     if (!state.stations.length) {
       els.stationList.appendChild(renderEmptyState());
@@ -938,8 +945,7 @@
     action.setAttribute("aria-hidden", "true");
     row.appendChild(action);
     row.addEventListener("click", function () {
-      if (state.managing) startEdit(station.id);
-      else if (card.classList.contains("is-playing")) handlePlayerToggle();
+      if (card.classList.contains("is-playing")) handlePlayerToggle();
       else playStation(station, { countPlay: true });
     });
     card.appendChild(row);
@@ -1011,9 +1017,9 @@
 
     var row = card.querySelector(".library-row");
     if (row) {
-      var verb = state.managing ? "Modifica" : isPlaying ? "Ferma" : "Ascolta";
+      var verb = isPlaying ? "Ferma" : "Ascolta";
       row.setAttribute("aria-label", verb + " " + row.querySelector(".library-name").textContent);
-      row.querySelector(".library-action").textContent = state.managing ? "›" : isPlaying ? "■" : "▶";
+      row.querySelector(".library-action").textContent = isPlaying ? "■" : "▶";
     }
     var resultPlay = card.querySelector(".result-play");
     if (resultPlay) resultPlay.textContent = isPlaying ? "Ferma" : "Ascolta";

@@ -11,7 +11,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" sizes="180x180" href="icons/radio-180.png">
     <link rel="icon" type="image/png" href="icons/radio-32.png" sizes="32x32">
-    <link rel="stylesheet" href="style.css?v=20261205-1">
+    <link rel="stylesheet" href="style.css?v=20261205-2">
   </head>
   <body>
     <div class="app-shell">
@@ -24,13 +24,14 @@
           <div id="settingsPanel" class="settings-panel" hidden>
             <div class="settings-heading">
               <strong>Impostazioni</strong>
-              <span>Radio e ascolto</span>
+              <button type="button" class="menu-close" id="closeSettings" aria-label="Chiudi impostazioni">×</button>
             </div>
             <div class="settings-actions">
-              <button id="settingsAddBtn" class="button button-ghost" type="button">Aggiungi</button>
-              <button id="exportJsonBtn" class="button button-ghost" type="button">Backup</button>
-              <button id="importJsonBtn" class="button button-ghost" type="button">Importa</button>
-              <button id="refreshAppBtn" class="button button-ghost" type="button">Aggiorna</button>
+              <button id="settingsAddBtn" class="button button-ghost" type="button">Aggiungi radio</button>
+              <details id="manageStations"><summary>Modifica elenco</summary><div id="editChoices"></div></details>
+              <button id="exportJsonBtn" class="button button-ghost" type="button">Esporta preferiti</button>
+              <button id="importJsonBtn" class="button button-ghost" type="button">Importa preferiti</button>
+              <button id="refreshAppBtn" class="button button-ghost" type="button">Aggiorna app</button>
             </div>
 
             <details id="eqPanel" class="eq-panel">
@@ -71,10 +72,6 @@
             <p id="libraryCount">Preferiti</p>
           </header>
 
-          <div class="library-tools">
-            <button type="button" class="button button-secondary" id="addStation">+ Aggiungi radio</button>
-            <button type="button" class="button button-ghost" id="manageStations" aria-pressed="false">Modifica elenco</button>
-          </div>
           <div id="stationList" class="station-list" aria-live="polite"></div>
         </section>
 
@@ -91,25 +88,25 @@
             </div>
 
             <div class="field field-primary">
-              <label for="stationStream">URL stream</label>
-              <input id="stationStream" name="streamUrl" type="url" inputmode="url" autocomplete="url" required placeholder="https://example.com/stream.mp3" aria-describedby="stream-help">
-              <p id="stream-help" class="field-help">Incolla qui l'URL diretto dello stream audio, non necessariamente la homepage della radio.</p>
+              <label for="stationStream">Indirizzo dello stream</label>
+              <input id="stationStream" name="streamUrl" type="url" autocapitalize="none" spellcheck="false" inputmode="url" autocomplete="url" required placeholder="https://example.com/stream.mp3" aria-describedby="stream-help">
+              <p id="stream-help" class="field-help">Usa il link diretto all’audio.</p>
             </div>
 
             <div class="field">
-              <label for="stationLogo">URL logo opzionale</label>
-              <input id="stationLogo" name="logoUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/logo.png">
+              <label for="stationLogo">Indirizzo del logo (facoltativo)</label>
+              <input id="stationLogo" name="logoUrl" type="url" autocapitalize="none" spellcheck="false" inputmode="url" autocomplete="url" placeholder="https://example.com/logo.png">
             </div>
 
             <div class="field">
-              <label for="stationNotes">Note opzionali</label>
-              <textarea id="stationNotes" name="notes" rows="4" placeholder="Es. programma preferito, genere, sito ufficiale"></textarea>
+              <label for="stationNotes">Note (facoltative)</label>
+              <textarea id="stationNotes" name="notes" rows="2" placeholder="Es. programma preferito, genere, sito ufficiale"></textarea>
             </div>
 
             <div id="formError" class="inline-error" role="alert" hidden></div>
 
             <div class="form-actions">
-              <button id="testPlayBtn" class="button button-secondary" type="button">Test Play</button>
+              <button id="testPlayBtn" class="button button-secondary" type="button">Prova ascolto</button>
               <button id="saveStationBtn" class="button button-primary" type="submit">Aggiungi ai preferiti</button>
               <button id="clearFormBtn" class="button button-ghost" type="button">Cancella campi</button>
               <button id="cancelEditBtn" class="button button-ghost" type="button" hidden>Annulla modifica</button>
@@ -121,13 +118,13 @@
         <section id="tab-search" class="tab-panel" data-tab-panel="search" aria-labelledby="search-title" hidden>
           <header class="screen-header">
             <h1 id="search-title">Cerca radio</h1>
-            <p>Trova una radio online e aggiungila ai preferiti</p>
+            
           </header>
 
           <form id="searchForm" class="card search-card" role="search">
             <div class="field">
-              <label for="searchQuery">Cerca radio online</label>
-              <input id="searchQuery" type="search" placeholder="Cerca per nome, es. jazz, BBC, RAI..." autocomplete="off">
+              <label for="searchQuery">Nome radio</label>
+              <input id="searchQuery" type="search" placeholder="Nome della stazione" autocomplete="off">
             </div>
             <div class="search-filters">
               <div class="field">
@@ -175,6 +172,6 @@
       <button class="tab-button" type="button" data-tab="search">Cerca</button>
     </nav>
 
-    <script src="app.js?v=20261205-1" defer></script>
+    <script src="app.js?v=20261205-2" defer></script>
   </body>
 </html>

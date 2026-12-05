@@ -994,3 +994,69 @@ audio {
 .is-playing .library-action { background: var(--text); color: var(--surface); }
 @media (hover: hover) { .library-row:hover { background: var(--primary-soft); } }
 @media (prefers-reduced-motion: reduce) { .player-bar.is-highlighted { animation: none; } }
+
+/* Radio cabinet, station dial and printed labels share the same palette. */
+:root {
+  --bg: #f5f2eb;
+  --surface: #fffcf6;
+  --surface-strong: #fffefa;
+  --text: #172f39;
+  --muted: #596970;
+  --line: #dbdcd4;
+  --primary: #994126;
+  --primary-strong: #79331e;
+  --primary-soft: #f6e8df;
+  --shadow: none;
+}
+.app-shell { position: relative; }
+.app-main { padding-top: 0; }
+.screen-header {
+  display: grid; align-content: end; align-items: center;
+  min-height: 120px; padding: 26px 72px 22px 22px;
+  margin: 0 -14px 20px; background: #102f3c; color: #fff5df;
+  border-bottom: 3px solid #b75031;
+}
+.screen-header h1 { font-family: Georgia, ui-serif, serif; font-size: clamp(2rem, 6vw, 2.8rem); font-weight: 500; line-height: 1.12; }
+.screen-header p { color: #d3ddd8; font-size: .88rem; }
+#tab-radio .screen-header { grid-template-columns: auto 1fr; column-gap: 14px; }
+.radio-mark { grid-row: span 2; float: none; margin: 0; width: 52px; height: 52px; border-radius: 12px; }
+.app-actions { position: absolute; right: 15px; top: calc(20px + env(safe-area-inset-top)); }
+.settings-toggle { background: #244552; color: #fff4e0; box-shadow: none; border-color: #48606a; border-radius: 50%; }
+.settings-panel { padding: 16px; border-radius: 18px; box-shadow: 0 16px 48px #07192338; }
+.settings-heading { align-items: center; margin: 0 0 6px; }
+.menu-close { border: 0; background: transparent; color: var(--muted); font-size: 1.6rem; width: 44px; height: 44px; }
+.settings-actions { display: block; }
+.settings-actions > .button, .settings-actions summary, .edit-choice {
+  display: flex; width: 100%; align-items: center; justify-content: space-between;
+  min-height: 46px; padding: 8px 10px; text-align: left; cursor: pointer;
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  color: var(--text); background: transparent; font-weight: 550;
+}
+.settings-actions summary { list-style: none; }
+.settings-actions summary::-webkit-details-marker { display:none; }
+.settings-actions summary::after { content: '⌄'; }
+.settings-actions details[open] summary::after { transform: rotate(180deg); }
+#editChoices { max-height: 32vh; overflow-y: auto; background: var(--bg); }
+.edit-choice { padding-left: 20px; overflow-wrap: anywhere; }
+#stationList, .form-card, .search-card { border: 1px solid var(--line); border-radius: 14px; }
+.library-row { padding: 13px 15px; }
+.library-name { font-size: 1.02rem; }
+.library-action { background: transparent; color: var(--primary); }
+.form-card,.search-card { padding: clamp(16px,4vw,25px); }
+.field-primary { border: 0; padding: 0; background: transparent; }
+.field { min-width: 0; gap: 6px; }
+.field label { font-size: .88rem; font-weight: 650; }
+.field :is(input,textarea,select) { min-width: 0; min-height: 48px; font-size: 16px; border-radius: 9px; }
+.field :is(input,textarea,select):focus { border-color: var(--primary); outline: 2px solid var(--primary-soft); outline-offset: 1px; }
+.form-actions .button-primary { order:-1; }
+.button-primary, .button-secondary { box-shadow:none; }
+.player-bar { background: #123340; color: #fff7e6; border-color: #254852; grid-template-columns: 38px minmax(0,1fr) 44px 48px; }
+.player-status,.player-error { color: #e8d9bf; }
+.player-toggle-button { width:48px; height:48px; border-radius:50%; color:#122e39; background:#ffe5b8; }
+.tabbar { background: var(--surface); }
+.tab-button { border-radius:8px; }
+@media (min-width:700px) { .screen-header { margin-inline:-18px; padding-left:28px; } }
+@media (prefers-color-scheme:dark) {
+ :root { --bg:#111e23; --surface:#182a32; --surface-strong:#102129; --text:#f4eee1; --muted:#b1bfbd; --line:#36484e; --primary:#efb292; --primary-strong:#ffd3b9; --primary-soft:#3c302c; }
+ .button-primary,.button-primary:hover { color:#251b16; }
+}
