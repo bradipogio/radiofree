@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "20260801-1";
+  var APP_VERSION = "20261221-1";
 
   var STORAGE_KEYS = {
     stations: "le-mie-radio:stations",
@@ -46,6 +46,7 @@
     messageTimer: null,
     searchTimer: null,
     searchRequestId: 0,
+    searchInFlight: false,
     filterRequestId: 0,
     pendingListen: "",
     playRequestId: 0,
@@ -120,6 +121,8 @@
 
     els.searchForm = document.getElementById("searchForm");
     els.searchQuery = document.getElementById("searchQuery");
+    els.filtersToggle = document.getElementById("filtersToggle");
+    els.searchFilters = document.getElementById("searchFilters");
     els.searchCountry = document.getElementById("searchCountry");
     els.searchTag = document.getElementById("searchTag");
     els.searchSummary = document.getElementById("searchSummary");
@@ -176,6 +179,19 @@
 
     els.searchForm.addEventListener("submit", handleSearchSubmit);
     els.searchQuery.addEventListener("input", handleSearchInput);
+    els.filtersToggle.addEventListener("click", function () {
+      setFiltersOpen(els.searchFilters.hidden);
+    });
+    els.searchQuery.addEventListener("focus", function () {
+      setFiltersOpen(false);
+    });
+    els.searchForm.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !els.searchFilters.hidden) {
+        event.preventDefault();
+        setFiltersOpen(false);
+        els.filtersToggle.focus();
+      }
+    });
     els.searchCountry.addEventListener("change", function () {
       handleFilterChange("country");
     });
@@ -786,6 +802,13 @@
       }
     });
 
+    if (tabName === "search") {
+      els.searchForm.after(els.message);
+    } else {
+      document.querySelector(".app-shell").prepend(els.message);
+      setFiltersOpen(false);
+    }
+
     if (tabName === "radio") {
       renderStations();
     }
@@ -888,50 +911,41 @@
       return createSavedStationCard(station);
     }
 
-    var card = createElement("article", "station-card");
-    var logo = createLogo(station.name, station.logoUrl, "station-logo");
-    var main = createElement("div", "station-main");
-    var titleRow = createElement("div", "station-title-row");
-    var title = createElement("h2", "station-title", station.name || "Radio senza nome");
-    var currentBadge = createCurrentBadge();
-    var meta = createElement("p", "station-meta", stationMetaText(station, source));
-    var actions = createElement("div", "station-actions");
-    var playButton = createElement("button", "button button-primary", "Ascolta");
+    var card = createElement("article", "station-card search-result");
+    var row = createElement("button", "library-row");
+    var info = createElement("span", "result-info");
+    var name = station.name || "Radio senza nome";
+    var meta = stationMetaText(station, source);
     var warning = stationWarningText(station, source);
-
-    playButton.type = "button";
-    playButton.addEventListener("click", function () {
+    row.type = "button";
+    row.appendChild(createLogo(name, station.logoUrl, "station-logo"));
+    info.appendChild(createElement("span", "library-name", name));
+    var detail = createElement("span", "result-meta", meta);
+    detail.id = "station-meta-" + els.searchResults.childElementCount;
+    if (warning) {
+      var mark = createElement("span", "result-warning", "⚠");
+      mark.title = warning;
+      mark.appendChild(createElement("span", "visually-hidden", warning));
+      detail.prepend(mark);
+    }
+    info.appendChild(detail);
+    row.setAttribute("aria-describedby", detail.id);
+    row.appendChild(info);
+    var action = createElement("span", "library-action");
+    action.setAttribute("aria-hidden", "true");
+    row.appendChild(action);
+    row.addEventListener("click", function () {
+      els.searchQuery.blur();
       if (card.classList.contains("is-playing")) handlePlayerToggle();
       else playStation(station, { countPlay: false });
     });
-
-    setupStationCardState(card, station);
-    card.appendChild(logo);
-    titleRow.appendChild(title);
-    titleRow.appendChild(currentBadge);
-    main.appendChild(titleRow);
-    main.appendChild(meta);
-
-    if (station.notes) {
-      main.appendChild(createElement("p", "station-notes", station.notes));
-    }
-
-    if (warning) {
-      main.appendChild(createElement("p", "station-warning", warning));
-    }
-
-    playButton.classList.add("result-play");
-    actions.appendChild(playButton);
-
+    card.appendChild(row);
     var saveButton = createFavoriteButton(station, "favorite-result-button");
-    saveButton.type = "button";
     saveButton.addEventListener("click", function () {
       toggleFavorite(station);
     });
-    actions.appendChild(saveButton);
-
-    main.appendChild(actions);
-    card.appendChild(main);
+    card.appendChild(saveButton);
+    setupStationCardState(card, station);
     return card;
   }
 
@@ -958,12 +972,6 @@
     updateStationCardState(card);
   }
 
-  function createCurrentBadge() {
-    var badge = createElement("span", "current-badge", "In play");
-    badge.hidden = true;
-    return badge;
-  }
-
   function createFavoriteButton(station, extraClassName) {
     var button = createElement("button", "button favorite-button " + (extraClassName || ""), "");
     var icon = createElement("span", "", "☆");
@@ -988,6 +996,10 @@
     var icon = button.querySelector("span");
     var label = favorite ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti";
 
+    if (button.classList.contains("favorite-result-button")) {
+      if (station.name) button.dataset.radioName = station.name;
+      label += " · " + button.dataset.radioName;
+    }
     button.classList.toggle("is-favorite", favorite);
     button.setAttribute("aria-label", label);
     button.title = label;
@@ -1004,7 +1016,6 @@
     var currentKey = state.currentStation ? stationKey(state.currentStation) : "";
     var isCurrent = Boolean(currentKey && card.dataset.stationKey === currentKey);
     var isPlaying = isCurrent && (state.playbackStatus === "playing" || state.playbackStatus === "loading");
-    var badge = card.querySelector(".current-badge");
 
     card.classList.toggle("is-current", isCurrent);
     card.classList.toggle("is-playing", isPlaying);
@@ -1020,12 +1031,6 @@
       var verb = isPlaying ? "Ferma" : "Ascolta";
       row.setAttribute("aria-label", verb + " " + row.querySelector(".library-name").textContent);
       row.querySelector(".library-action").textContent = isPlaying ? "■" : "▶";
-    }
-    var resultPlay = card.querySelector(".result-play");
-    if (resultPlay) resultPlay.textContent = isPlaying ? "Ferma" : "Ascolta";
-    if (badge) {
-      badge.textContent = state.playbackStatus === "loading" ? "Carico" : "In play";
-      badge.hidden = !isPlaying;
     }
   }
 
@@ -1284,36 +1289,47 @@
     return true;
   }
 
-  async function handleSearchSubmit(event) {
+  function setFiltersOpen(open) {
+    els.searchFilters.hidden = !open;
+    els.filtersToggle.setAttribute("aria-expanded", String(open));
+  }
+
+  function handleSearchSubmit(event) {
     event.preventDefault();
+    var criteria = readSearchCriteria();
+    if (criteria.query.length >= 2 || criteria.country || criteria.tag) {
+      els.searchQuery.blur();
+      setFiltersOpen(false);
+      if (!els.searchSummary.hidden || state.searchInFlight) return;
+    }
     window.clearTimeout(state.searchTimer);
-    performSearch(readSearchCriteria(), true);
+    performSearch(criteria, true);
   }
 
   function handleSearchInput() {
     var criteria = readSearchCriteria();
     state.searchRequestId += 1;
+    state.searchInFlight = false;
+    els.filtersToggle.classList.toggle("has-filters", Boolean(criteria.country || criteria.tag));
+    window.scrollTo(0, 0);
+    clearSearchSummary();
+    clearElement(els.searchResults);
+    window.clearTimeout(state.searchTimer);
 
     if (!hasSearchCriteria(criteria)) {
-      window.clearTimeout(state.searchTimer);
-      clearElement(els.searchResults);
-      clearSearchSummary();
-      setSearchStatus("");
+      setSearchStatus("Cerca per nome o usa i filtri per paese e genere.");
       return;
     }
 
     if (criteria.query && criteria.query.length < 2 && !criteria.country && !criteria.tag) {
-      window.clearTimeout(state.searchTimer);
-      clearElement(els.searchResults);
-      clearSearchSummary();
       setSearchStatus("Continua a scrivere per cercare.");
       return;
     }
 
-    window.clearTimeout(state.searchTimer);
+    setSearchStatus("");
     state.searchTimer = window.setTimeout(function () {
       performSearch(criteria, false);
-    }, 450);
+    }, 300);
   }
 
   function handleFilterChange(changedFilter) {
@@ -1347,6 +1363,7 @@
     }
 
     clearElement(els.searchResults);
+    state.searchInFlight = true;
     setSearchStatus("Cerco radio...");
 
     try {
@@ -1362,6 +1379,8 @@
       clearElement(els.searchResults);
       clearSearchSummary();
       setSearchStatus("Non riesco a raggiungere Radio Browser. Puoi comunque aggiungere una radio manualmente.");
+    } finally {
+      if (requestId === state.searchRequestId) state.searchInFlight = false;
     }
   }
 
@@ -1819,14 +1838,14 @@
 
   function renderSearchResults(results, criteria) {
     clearElement(els.searchResults);
-    setSearchSummary(criteria, results.length);
-
     if (!results.length) {
+      clearSearchSummary();
       setSearchStatus("Nessun risultato valido. Prova con un nome più generico.");
       return;
     }
 
     setSearchStatus("");
+    setSearchSummary(criteria, results.length);
     results.forEach(function (station) {
       els.searchResults.appendChild(createStationCard(station, "search"));
     });
@@ -1849,9 +1868,6 @@
     }
 
     var parts = [];
-    if (criteria.query) {
-      parts.push(criteria.query);
-    }
     if (criteria.country) {
       parts.push(selectedOptionLabel(els.searchCountry));
     }
