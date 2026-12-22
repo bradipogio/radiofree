@@ -3,28 +3,63 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#4857c8">
+    <meta name="theme-color" content="#103c38">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Radio">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>Preferiti radio</title>
-    <link rel="manifest" href="manifest.webmanifest?v=3">
+    <link rel="manifest" href="manifest.webmanifest?v=4">
     <link rel="apple-touch-icon" sizes="180x180" href="icons/radio-180.png?v=3">
     <link rel="icon" type="image/png" href="icons/radio-32.png" sizes="32x32">
-    <link rel="stylesheet" href="style.css?v=20261221-1">
+    <link rel="stylesheet" href="style.css?v=20261222-1">
   </head>
   <body>
+    <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <path d="M22.17 10.36 22.17 13.64 19.90 13.77 18.84 16.34 20.35 18.03 18.03 20.35 16.34 18.84 13.77 19.90 13.64 22.17 10.36 22.17 10.23 19.90 7.66 18.84 5.97 20.35 3.65 18.03 5.16 16.34 4.10 13.77 1.83 13.64 1.83 10.36 4.10 10.23 5.16 7.66 3.65 5.97 5.97 3.65 7.66 5.16 10.23 4.10 10.36 1.83 13.64 1.83 13.77 4.10 16.34 5.16 18.03 3.65 20.35 5.97 18.84 7.66 19.90 10.23Z"/>
+        <circle cx="12" cy="12" r="3.5"/>
+      </symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.4 3.14 6.32 6.98 1.02-5.06 4.93 1.2 6.96L12 18.34l-6.26 3.29 1.2-6.96-5.06-4.93 6.98-1.02Z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 5.2c0-1.65 1.74-2.6 3.16-1.77l11.18 6.8c1.33.81 1.33 2.73 0 3.54l-11.18 6.8C7.74 21.4 6 20.45 6 18.8Z"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.4"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v6m0 3v.4"/></symbol>
+      <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    </svg>
+    <dialog id="notice" class="modal" aria-labelledby="noticeTitle" aria-describedby="noticeText">
+      <div id="noticeIcon" class="modal-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-info"></use></svg></div>
+      <h2 id="noticeTitle"></h2>
+      <p id="noticeText"></p>
+      <dl id="importCounts" hidden>
+        <div><dt>Importate</dt><dd id="importedCount"></dd></div>
+        <div><dt>Duplicate saltate</dt><dd id="duplicateCount"></dd></div>
+        <div><dt>Non valide</dt><dd id="invalidCount"></dd></div>
+      </dl>
+      <form method="dialog"><button class="button button-primary" autofocus>OK</button></form>
+    </dialog>
+    <dialog id="importChoice" class="modal" aria-labelledby="choiceTitle" aria-describedby="choiceText">
+      <div class="modal-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-import"></use></svg></div>
+      <h2 id="choiceTitle">Importa preferiti</h2>
+      <p id="choiceText">Aggiungi solo le nuove radio oppure sostituisci l’intero elenco.</p>
+      <form method="dialog">
+        <button class="button button-primary" value="append" autofocus>Aggiungi nuove radio</button>
+        <button id="replaceList" type="button" class="button button-danger">Sostituisci elenco…</button>
+        <button class="button button-ghost" value="cancel">Annulla</button>
+      </form>
+    </dialog>
     <div class="app-shell">
-      <div id="message" class="message" role="status" aria-live="polite" hidden></div>
       <div class="app-actions">
         <div class="settings-menu">
           <button id="settingsToggle" class="button settings-toggle" type="button" aria-label="Impostazioni" aria-expanded="false" aria-controls="settingsPanel">
-            <span aria-hidden="true">⚙</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-settings"></use></svg>
           </button>
           <div id="settingsPanel" class="settings-panel" hidden>
             <div class="settings-heading">
               <strong>Impostazioni</strong>
-              <button type="button" class="menu-close" id="closeSettings" aria-label="Chiudi impostazioni">×</button>
+              <button type="button" class="menu-close" id="closeSettings" aria-label="Chiudi impostazioni"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-close"></use></svg></button>
             </div>
             <div class="settings-actions">
               <button id="settingsAddBtn" class="button button-ghost" type="button">Aggiungi radio</button>
@@ -164,19 +199,19 @@
         <p id="playerError" class="player-error" role="alert" hidden></p>
       </div>
       <button id="playerFavoriteButton" class="button favorite-button player-favorite-button" type="button" aria-label="Aggiungi ai preferiti" disabled>
-        <span aria-hidden="true">☆</span>
+        <span aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-star"></use></svg></span>
       </button>
       <button id="playerToggleButton" class="button player-toggle-button" type="button" aria-label="Play" disabled>
-        <span id="playerToggleIcon" aria-hidden="true">▶</span>
+        <span id="playerToggleIcon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg></span>
       </button>
       <audio id="audioPlayer" preload="none" playsinline></audio>
     </section>
 
     <nav class="tabbar" aria-label="Sezioni principali">
-      <button class="tab-button is-active" type="button" data-tab="radio" aria-current="page">Preferiti</button>
-      <button class="tab-button" type="button" data-tab="search">Cerca</button>
+      <button class="tab-button is-active" type="button" data-tab="radio" aria-current="page"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-star"></use></svg>Preferiti</button>
+      <button class="tab-button" type="button" data-tab="search"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>Cerca</button>
     </nav>
 
-    <script src="app.js?v=20261221-1" defer></script>
+    <script src="app.js?v=20261222-1" defer></script>
   </body>
 </html>

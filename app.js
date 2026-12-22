@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "20261221-1";
+  var APP_VERSION = "20261222-1";
 
   var STORAGE_KEYS = {
     stations: "le-mie-radio:stations",
@@ -43,7 +43,6 @@
     editingId: null,
     storageAvailable: true,
     storageCorrupted: false,
-    messageTimer: null,
     searchTimer: null,
     searchRequestId: 0,
     searchInFlight: false,
@@ -83,14 +82,15 @@
     registerServiceWorker();
 
     if (!state.storageAvailable) {
-      showMessage("Il browser non permette il salvataggio locale. Puoi usare l'app, ma i dati potrebbero sparire alla chiusura.", "warning", true);
+      showMessage("Il browser non permette il salvataggio locale. Puoi usare l'app, ma i dati potrebbero sparire alla chiusura.", "warning");
     } else if (state.storageCorrupted) {
-      showMessage("I dati salvati nel browser non sono leggibili. Puoi importare un backup o cancellare i dati del sito dal browser.", "warning", true);
+      showMessage("I dati salvati nel browser non sono leggibili. Puoi importare un backup o cancellare i dati del sito dal browser.", "warning");
     }
   }
 
   function cacheElements() {
-    els.message = document.getElementById("message");
+    els.notice = document.getElementById("notice");
+    els.importChoice = document.getElementById("importChoice");
     els.stationList = document.getElementById("stationList");
     els.tabButtons = Array.prototype.slice.call(document.querySelectorAll("[data-tab]"));
     els.tabPanels = Array.prototype.slice.call(document.querySelectorAll("[data-tab-panel]"));
@@ -329,7 +329,7 @@
       window.localStorage.setItem(STORAGE_KEYS.stations, JSON.stringify(stations));
       return true;
     } catch (error) {
-      showMessage("Non riesco a salvare nel browser. Lo spazio locale potrebbe essere pieno o bloccato.", "error", true);
+      showMessage("Non riesco a salvare nel browser. Lo spazio locale potrebbe essere pieno o bloccato.", "error");
       return false;
     }
   }
@@ -546,7 +546,7 @@
     state.eqSettings.enabled = false;
     saveEqualizerSettings();
     renderEqualizer();
-    showMessage("L'equalizzatore non è disponibile con questo browser o questo stream. La radio resta utilizzabile senza EQ.", "warning", true);
+    showMessage("L'equalizzatore non è disponibile con questo browser o questo stream. La radio resta utilizzabile senza EQ.", "warning");
   }
 
   function addStation(station) {
@@ -633,7 +633,7 @@
     var existing = findDuplicateByUrl(station.streamUrl);
     if (existing) {
       removeFavorite(existing);
-      showMessage("Radio rimossa dai preferiti.", "success");
+      showMessage(station.name, "success", "Rimossa dai preferiti");
       return;
     }
 
@@ -657,7 +657,7 @@
     }
 
     updateFavoriteButtons();
-    showMessage(persisted ? "Radio aggiunta ai preferiti." : "Radio aggiunta solo per questa sessione: il salvataggio locale non è disponibile.", persisted ? "success" : "warning");
+    showSavedRadio(station, persisted);
   }
 
   function removeFavorite(station) {
@@ -802,12 +802,7 @@
       }
     });
 
-    if (tabName === "search") {
-      els.searchForm.after(els.message);
-    } else {
-      document.querySelector(".app-shell").prepend(els.message);
-      setFiltersOpen(false);
-    }
+    if (tabName !== "search") setFiltersOpen(false);
 
     if (tabName === "radio") {
       renderStations();
@@ -972,9 +967,26 @@
     updateStationCardState(card);
   }
 
+  function setIcon(container, name) {
+    var href = "#i-" + name;
+    var use = container.querySelector("use");
+    if (!use) {
+      var ns = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("class", "ui-icon");
+      svg.setAttribute("aria-hidden", "true");
+      use = document.createElementNS(ns, "use");
+      svg.appendChild(use);
+      container.replaceChildren(svg);
+    }
+    if (use.getAttribute("href") !== href) use.setAttribute("href", href);
+  }
+
   function createFavoriteButton(station, extraClassName) {
     var button = createElement("button", "button favorite-button " + (extraClassName || ""), "");
-    var icon = createElement("span", "", "☆");
+    var icon = createElement("span");
+    setIcon(icon, "star");
     icon.setAttribute("aria-hidden", "true");
     button.type = "button";
     button.dataset.stationKey = stationKey(station);
@@ -993,7 +1005,6 @@
 
   function updateFavoriteButton(button, station) {
     var favorite = isFavorite(station);
-    var icon = button.querySelector("span");
     var label = favorite ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti";
 
     if (button.classList.contains("favorite-result-button")) {
@@ -1003,9 +1014,7 @@
     button.classList.toggle("is-favorite", favorite);
     button.setAttribute("aria-label", label);
     button.title = label;
-    if (icon) {
-      icon.textContent = favorite ? "★" : "☆";
-    }
+    button.setAttribute("aria-pressed", String(favorite));
   }
 
   function updateStationCardStates() {
@@ -1030,7 +1039,7 @@
     if (row) {
       var verb = isPlaying ? "Ferma" : "Ascolta";
       row.setAttribute("aria-label", verb + " " + row.querySelector(".library-name").textContent);
-      row.querySelector(".library-action").textContent = isPlaying ? "■" : "▶";
+      setIcon(row.querySelector(".library-action"), isPlaying ? "stop" : "play");
     }
   }
 
@@ -1171,7 +1180,7 @@
     var persisted = addStation(formStation);
     clearFormFields();
     setActiveTab("radio");
-    showMessage(persisted ? "Radio aggiunta ai preferiti." : "Radio aggiunta solo per questa sessione: il salvataggio locale non è disponibile.", persisted ? "success" : "warning");
+    showSavedRadio(formStation, persisted);
   }
 
   function readStationForm() {
@@ -1915,7 +1924,7 @@
 
     var warning = streamWarningText(sanitized);
     if (warning) {
-      showMessage(warning, "warning", true);
+      showMessage(warning, "warning");
     }
 
     var same = state.currentStation && sameStationOrUrl(state.currentStation, sanitized);
@@ -2110,7 +2119,6 @@
   function showPlayerError(message) {
     els.playerError.textContent = message;
     els.playerError.hidden = false;
-    showMessage(message, "error");
   }
 
   function hidePlayerError() {
@@ -2274,24 +2282,24 @@
     els.playerToggleButton.classList.toggle("is-loading", state.playbackStatus === "loading");
 
     if (!state.currentStation) {
-      els.playerToggleIcon.textContent = "▶";
+      setIcon(els.playerToggleIcon, "play");
       els.playerToggleButton.setAttribute("aria-label", "Play");
       return;
     }
 
     if (state.playbackStatus === "loading") {
-      els.playerToggleIcon.textContent = "";
+      els.playerToggleIcon.replaceChildren();
       els.playerToggleButton.setAttribute("aria-label", "Stop caricamento " + state.currentStation.name);
       return;
     }
 
     if (!els.audio.paused && state.playbackStatus === "playing") {
-      els.playerToggleIcon.textContent = "■";
+      setIcon(els.playerToggleIcon, "stop");
       els.playerToggleButton.setAttribute("aria-label", "Stop " + state.currentStation.name);
       return;
     }
 
-    els.playerToggleIcon.textContent = "▶";
+    setIcon(els.playerToggleIcon, "play");
     els.playerToggleButton.setAttribute("aria-label", "Play " + state.currentStation.name);
   }
 
@@ -2353,7 +2361,7 @@
     reader.readAsText(file);
   }
 
-  function importStationsFromText(text) {
+  async function importStationsFromText(text) {
     var parsed;
     try {
       parsed = JSON.parse(cleanText(text));
@@ -2368,38 +2376,51 @@
       return;
     }
 
-    var mode = askImportMode();
+    var mode = await askImportMode();
     if (!mode) {
       return;
     }
 
     var summary = mergeImportedStations(incoming, mode);
-    renderStations();
     setActiveTab("radio");
-    showMessage(importSummaryMessage(summary), summary.imported ? "success" : "warning", true);
+    updateFavoriteButtons();
+    showImportSummary(summary);
   }
 
   function askImportMode() {
-    var answer = window.prompt("Come vuoi importare la lista?\n\nScrivi:\n- aggiungi: mantiene le radio esistenti e aggiunge le nuove\n- sostituisci: cancella la lista attuale e usa il file importato", "aggiungi");
-    var normalized = cleanText(answer).toLowerCase();
-
-    if (!normalized) {
-      showMessage("Import annullato.", "warning");
-      return "";
-    }
-    if (normalized === "aggiungi" || normalized === "a") {
-      return "append";
-    }
-    if (normalized === "sostituisci" || normalized === "s") {
-      return "replace";
-    }
-
-    showMessage("Scelta non riconosciuta. Scrivi aggiungi oppure sostituisci.", "error", true);
-    return "";
+    var dialog = els.importChoice;
+    var append = dialog.querySelector('[value="append"]');
+    var replace = document.getElementById("replaceList");
+    var cancel = dialog.querySelector('[value="cancel"]');
+    var title = document.getElementById("choiceTitle");
+    var text = document.getElementById("choiceText");
+    append.hidden = false;
+    replace.textContent = "Sostituisci elenco…";
+    title.textContent = "Importa preferiti";
+    text.textContent = "Aggiungi solo le nuove radio oppure sostituisci l’intero elenco.";
+    dialog.returnValue = "";
+    replace.onclick = function () {
+      if (append.hidden) {
+        dialog.close("replace");
+        return;
+      }
+      append.hidden = true;
+      title.textContent = "Sostituire i preferiti?";
+      text.textContent = "Le radio attuali verranno rimosse e resteranno solo quelle del file.";
+      replace.textContent = "Conferma sostituzione";
+      cancel.focus();
+    };
+    return new Promise(function (resolve) {
+      dialog.addEventListener("close", function () {
+        var mode = dialog.returnValue;
+        resolve(mode === "append" || mode === "replace" ? mode : "");
+      }, { once: true });
+      dialog.showModal();
+    });
   }
 
   function mergeImportedStations(incoming, mode) {
-    var summary = { imported: 0, duplicates: 0, invalid: 0, mode: mode };
+    var summary = { imported: 0, duplicates: 0, invalid: 0, mode: mode, saved: true };
     var initialStations = mode === "replace" ? [] : state.stations;
     var knownUrls = new Set(initialStations.map(function (station) {
       return normalizeUrl(station.streamUrl).toLowerCase();
@@ -2424,20 +2445,22 @@
       summary.imported += 1;
     });
 
+    if (validStations.length === 1) summary.name = validStations[0].name;
+
     if (mode === "replace") {
       if (!validStations.length) {
         return summary;
       }
 
       state.stations = validStations;
-      saveStations(state.stations);
+      summary.saved = saveStations(state.stations);
       reconcileCurrentStationAfterReplace();
       return summary;
     }
 
     if (validStations.length) {
       state.stations = validStations.concat(state.stations);
-      saveStations(state.stations);
+      summary.saved = saveStations(state.stations);
     }
 
     return summary;
@@ -2462,14 +2485,20 @@
     stopPlayer(true);
   }
 
-  function importSummaryMessage(summary) {
-    var action = summary.mode === "replace" ? "sostituita" : "aggiornata";
-
-    if (summary.mode === "replace" && !summary.imported) {
-      return "Import annullato: nessuna radio valida nel file. " + summary.invalid + " non valide ignorate.";
+  function showImportSummary(summary) {
+    var title = summary.mode === "replace" ? "Elenco sostituito" : "Importazione completata";
+    var detail = summary.name || "";
+    var type = "success";
+    if (!summary.imported) {
+      title = "Elenco invariato";
+      detail = summary.duplicates && !summary.invalid ? "Le radio del file sono già nei preferiti." : "Nessuna nuova radio valida da importare.";
+      type = "info";
+    } else if (!summary.saved) {
+      title = "Importazione temporanea";
+      detail = "Le modifiche sono disponibili solo in questa sessione. Esporta i preferiti prima di chiudere.";
+      type = "warning";
     }
-
-    return "Lista " + action + ": " + summary.imported + " importate, " + summary.duplicates + " duplicate saltate, " + summary.invalid + " non valide ignorate.";
+    showMessage(detail, type, title, summary);
   }
 
   function resetLocalData() {
@@ -2506,7 +2535,7 @@
 
   async function refreshApp() {
     closeSettings();
-    showMessage("Aggiorno l'app...", "info", true);
+
 
     try {
       if ("caches" in window) {
@@ -2548,17 +2577,30 @@
     els.formError.hidden = true;
   }
 
-  function showMessage(message, type, persist) {
-    window.clearTimeout(state.messageTimer);
-    els.message.textContent = message;
-    els.message.className = "message message-" + (type || "info");
-    els.message.hidden = false;
+  function showSavedRadio(station, persisted) {
+    var text = station.name || station.streamUrl;
+    if (station.country) text += " · " + station.country;
+    if (!persisted) text += " — disponibile solo in questa sessione.";
+    showMessage(text, persisted ? "success" : "warning", persisted ? "Aggiunta ai preferiti" : "Salvataggio temporaneo");
+  }
 
-    if (!persist) {
-      state.messageTimer = window.setTimeout(function () {
-        els.message.hidden = true;
-      }, 5200);
+  function showMessage(message, type, title, summary) {
+    var dialog = els.notice;
+    var titles = { success: "Fatto", error: "Errore", warning: "Attenzione", info: "Informazioni" };
+    var icon = type === "success" ? "check" : type === "info" ? "info" : "alert";
+    dialog.dataset.type = type;
+    setIcon(document.getElementById("noticeIcon"), icon);
+    document.getElementById("noticeTitle").textContent = title || titles[type] || titles.info;
+    var text = document.getElementById("noticeText");
+    text.textContent = message;
+    text.hidden = !message;
+    document.getElementById("importCounts").hidden = !summary;
+    if (summary) {
+      document.getElementById("importedCount").textContent = summary.imported;
+      document.getElementById("duplicateCount").textContent = summary.duplicates;
+      document.getElementById("invalidCount").textContent = summary.invalid;
     }
+    if (!dialog.open) dialog.showModal();
   }
 
   function createElement(tagName, className, text) {
