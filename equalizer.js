@@ -16,7 +16,8 @@
     this.meter = context.createAnalyser();
     this.meter.fftSize = 2048;
     this.samples = new Float32Array(this.meter.fftSize);
-    this.source = context.createMediaElementSource(media);
+    this.source = window.RadioStream && media instanceof window.RadioStream ?
+      media.attach(context) : context.createMediaElementSource(media);
     var tail = this.source;
     this.filters.forEach(function (filter) {
       tail.connect(filter);

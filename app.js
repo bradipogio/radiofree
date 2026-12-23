@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "20261223-1";
+  var APP_VERSION = "20261223-2";
 
   var STORAGE_KEYS = {
     stations: "le-mie-radio:stations",
@@ -140,7 +140,11 @@
     els.playerTitle = document.getElementById("playerTitle");
     els.playerStatus = document.getElementById("playerStatus");
     els.direct = document.getElementById("audioPlayer");
-    els.processed = document.getElementById("eqPlayer");
+    var browser = window.navigator || {};
+    var iOS = /iPhone|iPod|iPad/.test(browser.userAgent) ||
+      (browser.platform === "MacIntel" && browser.maxTouchPoints > 1);
+    els.processed = iOS && window.RadioStream && window.ReadableStream && window.OfflineAudioContext ?
+      new window.RadioStream() : document.getElementById("eqPlayer");
     els.audio = els.direct;
     els.eqBadge = document.getElementById("eqBadge");
     els.eqPanel = document.getElementById("eqPanel");
@@ -476,7 +480,10 @@
     } else if (active) {
       if (state.eqFailed) {
         badge = "Diretto";
-        text = "EQ non disponibile per questo flusso. Riprovo al prossimo avvio.";
+        text = "Nessun segnale nell’EQ. Riprovo al prossimo avvio.";
+        if (state.eqError === "format") text = "Formato della diretta non supportato dall’EQ.";
+        if (state.eqError === "timeout") text = "Diretta interrotta. Riprovo in modalità diretta.";
+        if (state.eqError === "stream") text = "Impossibile leggere l’audio della radio. Ascolto diretto.";
       } else if (els.audio === els.processed && state.playbackStatus === "playing" && state.eqVerified) {
         badge = "Attivo";
         text = "Segnale in uscita dall’EQ";
@@ -546,7 +553,14 @@
     }
     applyEqualizerGains();
     var ctx = state.eqGraph.context;
-    // Initiate both calls within the user gesture, including after a pending suspend().
+    // Start the context synchronously during the tap, before any network wait.
+    if (window.RadioStream && els.processed instanceof window.RadioStream) {
+      var unlock = ctx.createBufferSource();
+      unlock.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      unlock.connect(ctx.destination);
+      unlock.onended = function () { unlock.disconnect(); };
+      unlock.start();
+    }
     ctx.resume().catch(function () { useDirectAudio(requestId); });
   }
 
@@ -600,6 +614,7 @@
     if (requestId !== state.playRequestId || els.audio !== els.processed ||
         !state.currentStation || state.pauseIntent) return;
     state.eqFailed = state.eqSettings.enabled;
+    state.eqError = els.processed.error && els.processed.error.message;
     startStream(false);
   }
 
@@ -2052,6 +2067,9 @@
   }
 
   function startStream(withEQ) {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = "playback";
+    } catch (error) { /* Older iOS versions use their default session. */ }
     var requestId = ++state.playRequestId;
     var streamUrl = normalizeUrl(state.currentStation.streamUrl);
     var previous = els.audio;

@@ -9,6 +9,8 @@ Funziona senza backend, login, database online, API key, tracking, analytics o c
 - `index.html`
 - `style.css`
 - `app.js`
+- `live-audio.js`
+- `equalizer.js`
 - `manifest.webmanifest`
 - `service-worker.js`
 - `icons/icon-192.png`
@@ -53,6 +55,8 @@ Durante telefonate, Siri, notifiche vocali o altre interruzioni, iOS mantiene il
 Nelle impostazioni è disponibile un equalizzatore opzionale a 6 bande: 80 Hz, 180 Hz, 400 Hz, 1 kHz, 3 kHz e 8 kHz. Ogni banda può essere regolata da -12 a +12 dB e le impostazioni restano salvate nel browser.
 
 L’EQ si attiva dalle impostazioni. Alla prima attivazione durante l’ascolto la radio si ricollega con una richiesta CORS anonima. Su un flusso compatibile puoi poi passare da EQ a segnale originale senza interrompere la riproduzione. Azzera riporta tutte le bande a 0 dB.
+
+Su iPhone e iPad, con EQ abilitato, l’app legge i flussi MP3 e AAC ADTS accessibili tramite fetch e li decodifica a blocchi prima dei filtri. Questo evita il silenzio che Safari può inviare ai filtri collegati al tag audio di una diretta. La lettura richiede che il server consenta CORS. Non sono incluse le playlist HLS. Il sistema può sospendere il trattamento in background. Per tornare al player nativo, disattiva l’EQ e riavvia la radio.
 
 Il lettore mostra «EQ» quando rileva segnale dopo i filtri. Se il server non consente l’elaborazione o se il segnale non arriva, RadioFree riprova con il lettore diretto e indica «Senza EQ». Se il browser richiede un gesto per ripartire, premi Play. Il controllo si ripete alla prossima radio. Non vengono usati proxy.
 
