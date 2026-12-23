@@ -51,8 +51,10 @@ async function measure(graph, settings) {
   graph.apply(settings);
   await wait(340);
   const rate = graph.context.sampleRate;
-  const data = new Float32Array(Math.round(rate / 10));
-  graph.meter.getFloatTimeDomainData(data);
+  const buffer = new Float32Array(graph.meter.fftSize);
+  graph.meter.getFloatTimeDomainData(buffer);
+  // A short array would return the oldest part of the analyser window.
+  const data = buffer.subarray(-Math.round(rate / 10));
   return bands.map(hz => {
     let a=0, b=0;
     for (let i=0; i<data.length; i++) {
@@ -79,11 +81,15 @@ button.onclick = async () => {
     media.crossOrigin = "anonymous";
     media.loop = true;
     const graph = new RadioEQ(context,media,silent);
-    graph.meter.fftSize = 32768;
+    graph.meter.fftSize = Math.min(32768, 2 ** Math.ceil(Math.log2(context.sampleRate / 10)));
     media.src = url;
     await Promise.all([context.resume(),media.play()]);
     const gains = bands.map(() => 0);
-    const ref = await measure(graph,{enabled:true,gains});
+    let ref;
+    for (let attempt=0; attempt<6; attempt++) {
+      ref = await measure(graph,{enabled:true,gains});
+      if (ref.every(level => level > 0.001)) break;
+    }
     if (ref.some(level => !(level > 0.001))) throw Error("Segnale di riferimento assente");
     let ok=true;
     for (let i=0; i<bands.length; i++) {
