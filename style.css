@@ -707,3 +707,12 @@ body:has(dialog[open]) { overflow: hidden; }
   .library-row { gap: 8px; padding-inline: 10px; }
   .modal { padding: 20px; }
 }
+
+.eq-panel summary { justify-content: space-between; gap: 8px; }
+#eqBadge { color: var(--primary-strong); background: var(--primary-soft); padding: 3px 9px; font-size: .79rem; border-radius: 12px; }
+.eq-toggle-row input, .eq-band input[type="range"] { margin: 0; padding: 0; cursor: pointer; }
+.eq-band { grid-template-columns: 52px minmax(0,1fr) 54px; }
+.eq-band output { font-variant-numeric: tabular-nums; }
+#eqMeter { margin-top: 6px; height: 5px; background: var(--line); border-radius: 4px; overflow: hidden; }
+#eqMeter span { display: block; height: 100%; background: var(--primary); transform: scaleX(0); transform-origin: left; }
+#eqMeter.is-hot span { background: var(--danger); }

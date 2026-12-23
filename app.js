@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var APP_VERSION = "20261222-1";
+  var APP_VERSION = "20261223-1";
 
   var STORAGE_KEYS = {
     stations: "le-mie-radio:stations",
@@ -33,7 +33,7 @@
   var FILTER_SAMPLE_LIMIT = 500;
   var AUDIO_FADE_MS = 650;
   var AUDIO_TARGET_VOLUME = 1;
-  var EQ_BANDS = [80, 180, 400, 1000, 3000, 8000];
+  var EQ_BANDS = window.RadioEQ.bands;
   var EQ_MIN_GAIN = -12;
   var EQ_MAX_GAIN = 12;
 
@@ -58,10 +58,12 @@
     allCountries: [],
     allTags: [],
     eqSettings: { enabled: false, gains: [0, 0, 0, 0, 0, 0] },
-    audioContext: null,
-    audioSource: null,
-    eqFilters: [],
-    eqUnavailable: false
+    eqGraph: null,
+    eqFailed: false,
+    eqVerified: false,
+    eqTimer: null,
+    eqDeadline: null,
+    eqUnavailable: !(window.AudioContext || window.webkitAudioContext)
   };
 
   var els = {};
@@ -137,7 +139,12 @@
     els.playerLogo = document.getElementById("playerLogo");
     els.playerTitle = document.getElementById("playerTitle");
     els.playerStatus = document.getElementById("playerStatus");
-    els.audio = document.getElementById("audioPlayer");
+    els.direct = document.getElementById("audioPlayer");
+    els.processed = document.getElementById("eqPlayer");
+    els.audio = els.direct;
+    els.eqBadge = document.getElementById("eqBadge");
+    els.eqPanel = document.getElementById("eqPanel");
+    els.eqMeter = document.getElementById("eqMeter");
     els.playerError = document.getElementById("playerError");
     els.playerFavoriteButton = document.getElementById("playerFavoriteButton");
     els.playerToggleButton = document.getElementById("playerToggleButton");
@@ -220,21 +227,40 @@
         toggleFavorite(state.currentStation);
       }
     });
-    els.audio.addEventListener("play", function () {
-      state.pauseIntent = "";
+    bindAudio(els.direct);
+    bindAudio(els.processed);
+    els.eqPanel.addEventListener("toggle", refreshMeter);
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("click", handleDocumentClick);
+    window.addEventListener("focus", handlePossibleResume);
+    window.addEventListener("pageshow", handlePossibleResume);
+    window.addEventListener("online", handlePossibleResume);
+  }
+
+  function bindAudio(audio) {
+    // Events queued by the other player must not change the active stream.
+    function onAudio(type, callback) {
+      audio.addEventListener(type, function () {
+        if (els.audio === audio && audio.dataset.streamUrl) callback();
+      });
+    }
+    onAudio("play", function () {
+      if (audio.paused || state.pauseIntent) return;
       state.interruptedWhilePlaying = false;
       setPlaybackStatus("loading");
     });
-    els.audio.addEventListener("playing", function () {
-      if (state.currentStation && state.pendingListen === stationKey(state.currentStation) && !els.audio.paused) {
-        state.pendingListen = "";
-        recordStationPlay(state.currentStation);
-      }
+    onAudio("playing", function () {
+      if (audio.paused || state.pauseIntent) return;
+      if (audio === els.direct || state.eqVerified) commitListen();
       setPlaybackStatus("playing");
       fadeMediaVolume(AUDIO_TARGET_VOLUME, AUDIO_FADE_MS);
       updateMediaSessionPlaybackState("playing");
+      if (audio === els.processed) monitorEQ();
     });
-    els.audio.addEventListener("pause", function () {
+    onAudio("pause", function () {
+      if (!audio.paused) return;
+      stopEQCheck();
       if (state.pauseIntent === "stop") {
         state.pauseIntent = "";
         return;
@@ -249,34 +275,40 @@
       }
       state.pauseIntent = "";
     });
-    els.audio.addEventListener("waiting", function () {
+    onAudio("waiting", function () {
       if (state.currentStation && !els.audio.paused && !state.pauseIntent) {
         setPlaybackStatus("loading");
       }
     });
-    els.audio.addEventListener("stalled", function () {
+    onAudio("stalled", function () {
       if (state.currentStation && !els.audio.paused && !state.pauseIntent) {
         setPlaybackStatus("loading");
       }
     });
-    els.audio.addEventListener("canplay", function () {
+    onAudio("canplay", function () {
       if (state.currentStation && state.playbackStatus === "loading" && els.audio.paused) {
         setPlaybackStatus("ready");
       }
     });
-    els.audio.addEventListener("error", function () {
+    onAudio("error", function () {
+      if (!audio.error || state.pauseIntent) return;
+      if (audio === els.processed) {
+        useDirectAudio(state.playRequestId);
+        return;
+      }
       if (state.currentStation) {
         setPlaybackStatus("error");
         updateMediaSessionPlaybackState("none");
         showPlayerError("Non riesco a riprodurre questa radio. Lo stream potrebbe non essere compatibile con il browser.");
       }
     });
+  }
 
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    document.addEventListener("click", handleDocumentClick);
-    window.addEventListener("focus", handlePossibleResume);
-    window.addEventListener("pageshow", handlePossibleResume);
-    window.addEventListener("online", handlePossibleResume);
+  function commitListen() {
+    if (state.currentStation && state.pendingListen === stationKey(state.currentStation)) {
+      state.pendingListen = "";
+      recordStationPlay(state.currentStation);
+    }
   }
 
   function storageWorks() {
@@ -432,32 +464,50 @@
       return clampEqualizerGain(gain) !== 0;
     });
 
+    updateEQStatus();
+  }
+
+  function updateEQStatus() {
+    var badge = "Off";
+    var text = "Audio originale";
+    var active = state.eqSettings.enabled && !state.eqUnavailable;
     if (state.eqUnavailable) {
-      els.eqStatus.textContent = "Non disponibile in questo browser.";
-    } else if (enabled) {
-      els.eqStatus.textContent = state.currentStation ? "Attivo sulla radio selezionata." : "Pronto per il prossimo ascolto.";
-    } else {
-      els.eqStatus.textContent = "Disattivato: l'audio resta originale.";
+      text = "Questo browser non supporta l’EQ.";
+    } else if (active) {
+      if (state.eqFailed) {
+        badge = "Diretto";
+        text = "EQ non disponibile per questo flusso. Riprovo al prossimo avvio.";
+      } else if (els.audio === els.processed && state.playbackStatus === "playing" && state.eqVerified) {
+        badge = "Attivo";
+        text = "Segnale in uscita dall’EQ";
+      } else if (state.playbackStatus === "loading" || state.playbackStatus === "playing") {
+        badge = "Verifica";
+        text = "Verifico il segnale…";
+      } else {
+        badge = "Pronto";
+        text = "L’EQ si attiverà al prossimo ascolto.";
+      }
     }
+    els.eqBadge.textContent = badge;
+    els.eqStatus.textContent = text;
+    els.eqMeter.hidden = badge !== "Attivo";
+    updatePlayerStatusText();
   }
 
   function handleEqualizerToggle() {
     state.eqSettings.enabled = els.eqEnabled.checked;
+    state.eqFailed = false;
     saveEqualizerSettings();
     applyEqualizerGains();
-    renderEqualizer();
-
-    if (!state.eqSettings.enabled) {
-      showMessage("Equalizzatore disattivato.", "success");
-      return;
+    var live = state.currentStation && !state.pauseIntent &&
+      (state.playbackStatus === "playing" || state.playbackStatus === "loading");
+    // A verified graph can be bypassed at unity without reconnecting the radio.
+    if (live && ((state.eqSettings.enabled && els.audio === els.direct) ||
+        (!state.eqSettings.enabled && els.audio === els.processed && !state.eqVerified))) {
+      startStream(state.eqSettings.enabled);
     }
-
-    ensureAudioGraph().then(function (ready) {
-      if (ready) {
-        renderEqualizer();
-        showMessage("Equalizzatore attivo.", "success");
-      }
-    });
+    renderEqualizer();
+    refreshMeter();
   }
 
   function handleEqualizerInput(event) {
@@ -477,76 +527,80 @@
     saveEqualizerSettings();
     applyEqualizerGains();
     renderEqualizer();
-    showMessage("Equalizzatore azzerato.", "success");
-  }
-
-  function ensureAudioGraph() {
-    if (!state.eqSettings.enabled || state.eqUnavailable) {
-      return Promise.resolve(false);
-    }
-
-    var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) {
-      disableUnavailableEqualizer();
-      return Promise.resolve(false);
-    }
-
-    try {
-      if (!state.audioContext) {
-        state.audioContext = new AudioContextClass();
-      }
-
-      if (!state.audioSource) {
-        state.audioSource = state.audioContext.createMediaElementSource(els.audio);
-        state.eqFilters = EQ_BANDS.map(function (frequency) {
-          var filter = state.audioContext.createBiquadFilter();
-          filter.type = "peaking";
-          filter.frequency.value = frequency;
-          filter.Q.value = 1.1;
-          return filter;
-        });
-
-        var previousNode = state.audioSource;
-        state.eqFilters.forEach(function (filter) {
-          previousNode.connect(filter);
-          previousNode = filter;
-        });
-        previousNode.connect(state.audioContext.destination);
-      }
-
-      applyEqualizerGains();
-      if (state.audioContext.state === "suspended") {
-        return Promise.resolve(state.audioContext.resume()).then(function () {
-          return true;
-        }).catch(function () {
-          disableUnavailableEqualizer();
-          return false;
-        });
-      }
-      return Promise.resolve(true);
-    } catch (error) {
-      disableUnavailableEqualizer();
-      return Promise.resolve(false);
-    }
   }
 
   function applyEqualizerGains() {
-    if (!state.eqFilters.length || !state.audioContext) {
-      return;
-    }
-
-    state.eqFilters.forEach(function (filter, index) {
-      var gain = state.eqSettings.enabled ? clampEqualizerGain(state.eqSettings.gains[index]) : 0;
-      filter.gain.setTargetAtTime(gain, state.audioContext.currentTime, 0.015);
-    });
+    if (state.eqGraph) state.eqGraph.apply(state.eqSettings);
   }
 
-  function disableUnavailableEqualizer() {
-    state.eqUnavailable = true;
-    state.eqSettings.enabled = false;
-    saveEqualizerSettings();
-    renderEqualizer();
-    showMessage("L'equalizzatore non è disponibile con questo browser o questo stream. La radio resta utilizzabile senza EQ.", "warning");
+  function prepareEQ(requestId) {
+    if (!state.eqGraph) {
+      var Context = window.AudioContext || window.webkitAudioContext;
+      var context = new Context();
+      try {
+        state.eqGraph = new window.RadioEQ(context, els.processed);
+      } catch (error) {
+        context.close().catch(function () {});
+        throw error;
+      }
+    }
+    applyEqualizerGains();
+    var ctx = state.eqGraph.context;
+    // Initiate both calls within the user gesture, including after a pending suspend().
+    ctx.resume().catch(function () { useDirectAudio(requestId); });
+  }
+
+  function stopEQCheck() {
+    window.clearTimeout(state.eqDeadline);
+    window.clearInterval(state.eqTimer);
+    state.eqTimer = null;
+  }
+
+  function refreshMeter() {
+    if (els.audio === els.processed && state.playbackStatus === "playing" && !state.pauseIntent) {
+      monitorEQ();
+    }
+  }
+
+  function monitorEQ() {
+    var requestId = state.playRequestId;
+    var graph = state.eqGraph;
+    if (!graph) return;
+    window.clearInterval(state.eqTimer);
+    var started = Date.now();
+    function check() {
+      if (requestId !== state.playRequestId || els.audio !== els.processed) return;
+      var visible = !els.settingsPanel.hidden && els.eqPanel.open && !document.hidden &&
+        state.eqSettings.enabled;
+      if (state.eqVerified && !visible) {
+        window.clearInterval(state.eqTimer);
+        state.eqTimer = null;
+        return;
+      }
+      var peak = graph.context.state === "running" ? graph.peak() : 0;
+      if (!state.eqVerified && peak > 0.00001) {
+        state.eqVerified = true;
+        window.clearTimeout(state.eqDeadline);
+        commitListen();
+        updateEQStatus();
+      } else if (!state.eqVerified && Date.now() - started > 5500) {
+        useDirectAudio(requestId);
+        return;
+      }
+      if (visible) {
+        var fraction = Math.min(1, Math.max(0, 1 + Math.log10(peak || 1e-8) / 3));
+        els.eqMeter.firstElementChild.style.transform = "scaleX(" + fraction + ")";
+        els.eqMeter.classList.toggle("is-hot", peak >= 1);
+      }
+    }
+    state.eqTimer = window.setInterval(check, 100);
+  }
+
+  function useDirectAudio(requestId) {
+    if (requestId !== state.playRequestId || els.audio !== els.processed ||
+        !state.currentStation || state.pauseIntent) return;
+    state.eqFailed = state.eqSettings.enabled;
+    startStream(false);
   }
 
   function addStation(station) {
@@ -815,6 +869,7 @@
     event.stopPropagation();
     var willOpen = els.settingsPanel.hidden;
     els.settingsPanel.hidden = !willOpen;
+    if (willOpen) refreshMeter();
     els.settingsToggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
   }
 
@@ -1967,16 +2022,10 @@
     saveCurrentStation(station);
     renderPlayer();
 
-    var streamUrl = normalizeUrl(station.streamUrl);
-    if (els.audio.dataset.streamUrl !== streamUrl) {
-      els.audio.src = streamUrl;
-      els.audio.dataset.streamUrl = streamUrl;
-    }
-
     if (shouldPlay) {
       playCurrentStation(options);
-    } else {
-      setPlaybackStatus("ready");
+    } else if (els.audio.dataset.streamUrl !== normalizeUrl(station.streamUrl)) {
+      stopPlayer(false);
     }
 
     highlightPlayer();
@@ -1988,35 +2037,75 @@
       showMessage("Scegli prima una radio.", "warning");
       return;
     }
-
     state.pendingListen = opts.countPlay ? stationKey(state.currentStation) : "";
+    var retryDirect = state.eqFailed && state.playbackStatus === "paused" &&
+      els.direct.dataset.streamUrl === normalizeUrl(state.currentStation.streamUrl);
+    state.eqFailed = retryDirect;
+    startStream(state.eqSettings.enabled && !state.eqUnavailable && !retryDirect);
+  }
 
-    if (!els.audio.src && state.currentStation.streamUrl) {
-      els.audio.src = normalizeUrl(state.currentStation.streamUrl);
-      els.audio.dataset.streamUrl = normalizeUrl(state.currentStation.streamUrl);
-    }
+  function unloadAudio(audio) {
+    audio.dataset.streamUrl = "";
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  }
 
-    hidePlayerError();
+  function startStream(withEQ) {
+    var requestId = ++state.playRequestId;
+    var streamUrl = normalizeUrl(state.currentStation.streamUrl);
+    var previous = els.audio;
+    var audio = withEQ ? els.processed : els.direct;
+    stopEQCheck();
+    state.eqVerified = false;
     state.pauseIntent = "";
     state.interruptedWhilePlaying = false;
     window.clearInterval(state.fadeTimer);
+    hidePlayerError();
+    els.audio = audio;
+    if (previous.dataset.streamUrl && (previous !== audio || previous.dataset.streamUrl !== streamUrl)) {
+      unloadAudio(previous);
+    }
+    if (withEQ) {
+      try {
+        prepareEQ(requestId);
+      } catch (error) {
+        useDirectAudio(requestId);
+        return;
+      }
+      state.eqDeadline = window.setTimeout(function () {
+        useDirectAudio(requestId);
+      }, 15000);
+    }
+
+    if (!withEQ && state.eqGraph && state.eqGraph.context.state === "running") {
+      state.eqGraph.context.suspend().catch(function () {});
+    }
+    if (audio.dataset.streamUrl !== streamUrl || audio.error) {
+      audio.dataset.streamUrl = streamUrl;
+      audio.src = streamUrl;
+    }
     setMediaVolume(0);
     updateMediaSessionMetadata();
     setPlaybackStatus("loading");
-    ensureAudioGraph();
-    var requestId = state.playRequestId + 1;
-    state.playRequestId = requestId;
-    var playPromise = els.audio.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(function () {
-        if (requestId !== state.playRequestId) {
-          return;
-        }
 
-        setMediaVolume(AUDIO_TARGET_VOLUME);
-        setPlaybackStatus("paused");
-        showPlayerError("L'audio non è partito. Tocca Play nel player o verifica che lo stream sia compatibile.");
-      });
+    function failed(error) {
+      if (requestId !== state.playRequestId) return;
+      if (withEQ) {
+        useDirectAudio(requestId);
+        return;
+      }
+      setMediaVolume(AUDIO_TARGET_VOLUME);
+      setPlaybackStatus("paused");
+      showPlayerError(error && error.name === "NotAllowedError" ?
+        "Tocca Play per avviare l’ascolto diretto." :
+        "L’audio non è partito. Tocca Play per riprovare.");
+    }
+    try {
+      var playPromise = audio.play();
+      if (playPromise) playPromise.catch(failed);
+    } catch (error) {
+      failed(error);
     }
   }
 
@@ -2084,17 +2173,17 @@
     state.pauseIntent = opts.intent || "stop";
     state.interruptedWhilePlaying = false;
     state.playRequestId += 1;
+    stopEQCheck();
+    state.eqVerified = false;
+    state.eqFailed = false;
+    window.clearInterval(state.fadeTimer);
 
     var finishStop = function () {
-      try {
-        els.audio.pause();
-      } catch (error) {
-        // Ignora errori del player nativo.
+      if (els.audio.dataset.streamUrl) unloadAudio(els.audio);
+      if (state.eqGraph && state.eqGraph.context.state === "running") {
+        state.eqGraph.context.suspend().catch(function () {});
       }
-
-      els.audio.removeAttribute("src");
-      els.audio.dataset.streamUrl = "";
-      els.audio.load();
+      state.pauseIntent = "";
       setMediaVolume(AUDIO_TARGET_VOLUME);
 
       if (clearCurrent) {
@@ -2129,7 +2218,7 @@
   function setPlaybackStatus(status) {
     state.playbackStatus = status;
     updatePlayerButton();
-    updatePlayerStatusText();
+    updateEQStatus();
     updateStationCardStates();
     updateFavoriteButtons();
   }
@@ -2166,6 +2255,11 @@
       statusText = "Errore stream";
     }
 
+    if (state.playbackStatus === "playing" && state.eqSettings.enabled) {
+      if (state.eqFailed || state.eqUnavailable) statusText += " · Senza EQ";
+      else if (state.eqVerified) statusText += " · EQ";
+      else statusText = "Verifica EQ…";
+    }
     els.playerStatus.textContent = statusText;
   }
 
@@ -2216,6 +2310,18 @@
   }
 
   function handlePossibleResume() {
+    if (els.audio === els.processed && state.eqGraph && !els.audio.paused && !state.pauseIntent) {
+      var ctx = state.eqGraph.context;
+      var id = state.playRequestId;
+      if (ctx.state !== "running") {
+        state.eqVerified = false;
+        updateEQStatus();
+        ctx.resume().catch(function () { useDirectAudio(id); });
+        monitorEQ();
+      } else {
+        refreshMeter();
+      }
+    }
     if (!state.currentStation || !state.interruptedWhilePlaying || !els.audio.paused) {
       return;
     }

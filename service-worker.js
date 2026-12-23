@@ -1,9 +1,10 @@
-const CACHE_NAME = "le-mie-radio-static-v18";
+const CACHE_NAME = "le-mie-radio-static-v19";
 const APP_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=20261222-1",
-  "./app.js?v=20261222-1",
+  "./style.css?v=20261223-1",
+  "./equalizer.js?v=20261223-1",
+  "./app.js?v=20261223-1",
   "./manifest.webmanifest?v=4",
   "./icons/radio-32.png?v=3",
   "./icons/radio-180.png?v=3",

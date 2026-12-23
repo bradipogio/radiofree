@@ -11,7 +11,7 @@
     <link rel="manifest" href="manifest.webmanifest?v=4">
     <link rel="apple-touch-icon" sizes="180x180" href="icons/radio-180.png?v=3">
     <link rel="icon" type="image/png" href="icons/radio-32.png" sizes="32x32">
-    <link rel="stylesheet" href="style.css?v=20261222-1">
+    <link rel="stylesheet" href="style.css?v=20261223-1">
   </head>
   <body>
     <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
@@ -70,12 +70,12 @@
             </div>
 
             <details id="eqPanel" class="eq-panel">
-              <summary>Equalizzatore</summary>
+              <summary>Equalizzatore <span id="eqBadge">Off</span></summary>
               <div class="eq-content">
                 <label class="eq-toggle-row" for="eqEnabled">
                   <span>
                     <strong>Attiva EQ</strong>
-                    <small>6 bande, da -12 a +12 dB</small>
+                    <small>6 bande · ±12 dB</small>
                   </span>
                   <input id="eqEnabled" type="checkbox" role="switch">
                 </label>
@@ -90,7 +90,10 @@
                 </div>
 
                 <div class="eq-footer">
-                  <p id="eqStatus">Disattivato: l'audio resta originale.</p>
+                  <div>
+                    <p id="eqStatus" role="status">Disattivato: l'audio resta originale.</p>
+                    <div id="eqMeter" hidden aria-hidden="true"><span></span></div>
+                  </div>
                   <button id="eqResetBtn" class="button button-ghost eq-reset-button" type="button">Azzera</button>
                 </div>
               </div>
@@ -205,6 +208,7 @@
         <span id="playerToggleIcon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg></span>
       </button>
       <audio id="audioPlayer" preload="none" playsinline></audio>
+      <audio id="eqPlayer" crossorigin="anonymous" preload="none" playsinline></audio>
     </section>
 
     <nav class="tabbar" aria-label="Sezioni principali">
@@ -212,6 +216,7 @@
       <button class="tab-button" type="button" data-tab="search"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>Cerca</button>
     </nav>
 
-    <script src="app.js?v=20261222-1" defer></script>
+    <script src="equalizer.js?v=20261223-1" defer></script>
+    <script src="app.js?v=20261223-1" defer></script>
   </body>
 </html>

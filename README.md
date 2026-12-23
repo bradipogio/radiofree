@@ -52,7 +52,11 @@ Durante telefonate, Siri, notifiche vocali o altre interruzioni, iOS mantiene il
 
 Nelle impostazioni è disponibile un equalizzatore opzionale a 6 bande: 80 Hz, 180 Hz, 400 Hz, 1 kHz, 3 kHz e 8 kHz. Ogni banda può essere regolata da -12 a +12 dB e le impostazioni restano salvate nel browser.
 
-L'equalizzatore è disattivato di default. Il browser applica l'EQ tramite Web Audio: alcuni stream esterni non permettono questa elaborazione per le proprie regole di sicurezza. Se una radio non emette audio con l'EQ attivo, disattivalo e usa `Aggiorna` dalle impostazioni prima di riprovare.
+L’EQ si attiva dalle impostazioni. Alla prima attivazione durante l’ascolto la radio si ricollega con una richiesta CORS anonima. Su un flusso compatibile puoi poi passare da EQ a segnale originale senza interrompere la riproduzione. Azzera riporta tutte le bande a 0 dB.
+
+Il lettore mostra «EQ» quando rileva segnale dopo i filtri. Se il server non consente l’elaborazione o se il segnale non arriva, RadioFree riprova con il lettore diretto e indica «Senza EQ». Se il browser richiede un gesto per ripartire, premi Play. Il controllo si ripete alla prossima radio. Non vengono usati proxy.
+
+Per misurare le sei bande apri [il test silenzioso](tests/eq.html) e premi «Verifica le bande». La prova usa un file WAV sintetico generato nel browser, senza modificare i preferiti.
 
 ## Preferiti
 
